@@ -372,8 +372,17 @@ let path=decodeURIComponent(route.pathname);
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>new Intl.NumberFormat('az-AZ',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n/100).replace(/,00$/,'')+' ₼';
 const parse=(storage,key,fallback)=>{try{return JSON.parse(storage.getItem(key))??fallback}catch{return fallback}};
-let cart=parse(localStorage,'ay-cart',[]);
-let favorites=parse(localStorage,'ay-favorites',[]);
+function readList(key){
+ try{
+  const value=JSON.parse(window.localStorage.getItem(key));
+  return Array.isArray(value)?value:[];
+ }catch{return []}
+}
+function persistList(key,value){
+ try{window.localStorage.setItem(key,JSON.stringify(value))}catch{}
+}
+let cart=readList('ay-cart').filter(item=>item&&Number.isInteger(item.qty)&&item.qty>0);
+let favorites=readList('ay-favorites').filter(id=>typeof id==='string');
 let products=[],settings={};
 const branches=[
  {name:'Əhmədli',address:'Əhmədli metrosu, Məhəmməd Hadi küçəsi 51 (Təbrik şadlıq sarayının qarşısı)',phone:'994707244433',display:'070 724 44 33'},
@@ -388,7 +397,7 @@ const categories=['Köynəklər','Polo','Üst geyimi','Şalvarlar','Trikotaj','D
 const sizes=['S','M','L','XL'];
 const statuses={test_pending:'Test sifarişi',preparing:'Hazırlanır',shipped:'Göndərilib',delivered:'Təhvil verilib',cancelled:'Ləğv edilib'};
 const transitions={test_pending:['preparing','cancelled'],preparing:['shipped','delivered','cancelled'],shipped:['delivered','cancelled'],delivered:[],cancelled:[]};
-const save=()=>{localStorage.setItem('ay-cart',JSON.stringify(cart));$('#count').textContent=cart.reduce((n,x)=>n+x.qty,0)};
+const save=()=>{persistList('ay-cart',cart);$('#count').textContent=cart.reduce((n,x)=>n+x.qty,0)};
 const api=async url=>{if(url==="/catalog")return catalogData;throw Error("Sifariş üçün filialla WhatsApp üzərindən əlaqə saxlayın.");};
 const catLink=c=>'/mehsullar?'+new URLSearchParams({kateqoriya:c});
 const productLink=p=>'/mehsul/'+encodeURIComponent(p.id);
@@ -728,7 +737,7 @@ $('#search').onclick=()=>{
  input.oninput=()=>{const q=input.value.trim();const hit=q?products.filter(p=>matches(p,q)).slice(0,6):[];out.innerHTML=hit.length?hit.map(p=>'<a href="'+productLink(p)+'">'+escape(p.data.name)+'</a>').join(''):q?'<p>Məhsul tapılmadı.</p>':''};
 };
 save();
-document.querySelector('header a[href="/sebet"]').addEventListener('click',event=>{
+document.querySelector('header a[href="#/sebet"]').addEventListener('click',event=>{
  if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
  event.preventDefault();
  event.stopPropagation();
@@ -742,7 +751,7 @@ main.addEventListener('click',event=>{
  const id=button.dataset.favorite;
  const active=!favorites.includes(id);
  favorites=active?[...favorites,id]:favorites.filter(value=>value!==id);
- localStorage.setItem('ay-favorites',JSON.stringify(favorites));
+ persistList('ay-favorites',favorites);
  button.setAttribute('aria-pressed',String(active));
  button.setAttribute('aria-label',active?'Sevimlilərdən çıxar':'Sevimlilərə əlavə et');
  button.textContent=active?'♥':'♡';
